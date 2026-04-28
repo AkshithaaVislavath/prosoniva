@@ -11,6 +11,7 @@ import api from './services/api';
 export default function App() {
   const [user, setUser] = useState(null);
   const [showRegister, setShowRegister] = useState(false);
+  const [activeTab, setActiveTab] = useState('library');
 
   useEffect(() => {
     const raw = localStorage.getItem('auth');
@@ -82,20 +83,41 @@ export default function App() {
           </div>
         </div>
       ) : (
-        <div className="app-grid">
-          <div className="main-content">
-            {showProfile ? <Profile /> : <Search />}
-          </div>
-          <div className="sidebar">
-            <Playlists user={user} />
-            {user.role === 'admin' && (
-              <>
-                <AdminAddSong />
-                <AdminDashboard />
-              </>
+        <>
+          <nav className="main-navbar">
+            {['library', 'favorites', 'diary', 'playlists', 'profile'].map(tab => (
+              <button 
+                key={tab} 
+                onClick={() => setActiveTab(tab)}
+                className={`nav-item ${activeTab === tab ? 'active' : ''}`}
+              >
+                {tab === 'diary' ? 'Diary Entries' : tab === 'favorites' ? 'Fav Songs' : tab}
+              </button>
+            ))}
+          </nav>
+          
+          <div style={{ padding: '2.8rem', maxWidth: '1500px', margin: '0 auto', width: '100%' }}>
+            {activeTab === 'library' && <Search />}
+            {activeTab === 'favorites' && <Profile view="favorites" />}
+            {activeTab === 'diary' && <Profile view="diary" />}
+            {activeTab === 'playlists' && (
+              <div style={{ maxWidth: '800px', margin: '0 auto' }}>
+                <Playlists user={user} />
+              </div>
+            )}
+            {activeTab === 'profile' && (
+              <div style={{ maxWidth: '800px', margin: '0 auto' }}>
+                <Profile view="profile" user={user} />
+                {user?.role === 'admin' && (
+                  <div style={{ marginTop: '2rem' }}>
+                    <AdminAddSong />
+                    <AdminDashboard />
+                  </div>
+                )}
+              </div>
             )}
           </div>
-        </div>
+        </>
       )}
     </div>
   );

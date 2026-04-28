@@ -11,7 +11,7 @@ exports.createEntry = async (req, res) => {
     if (!mood) {
       return res.status(400).json({ message: 'Mood is required' });
     }
-    const validMoods = ['happy', 'sad', 'romantic', 'energetic', 'peaceful', 'nostalgic', 'party'];
+    const validMoods = ['happy', 'sad', 'romantic', 'energetic', 'peaceful', 'nostalgic', 'party', 'study', 'devotional', 'love'];
     if (!validMoods.includes(mood)) {
       return res.status(400).json({ message: 'Invalid mood. Valid moods: ' + validMoods.join(', ') });
     }

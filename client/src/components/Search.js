@@ -17,12 +17,12 @@ const ActionMenu = ({ track, onAddFavorite, onAddDiary, onAddToPlaylist }) => {
 
   return (
     <div className="action-menu" ref={menuRef}>
-      <button className="three-dots" onClick={() => setIsOpen(!isOpen)}>⋯</button>
+      <button className="three-dots" onClick={(e) => { e.stopPropagation(); setIsOpen(!isOpen); }}>⋯</button>
       {isOpen && (
         <div className="menu-dropdown">
-          <button onClick={() => { onAddFavorite(track); setIsOpen(false); }}>❤ Add to Favorites</button>
-          <button onClick={() => { onAddDiary(track); setIsOpen(false); }}>📝 Add Diary Note</button>
-          <button onClick={() => { onAddToPlaylist(track); setIsOpen(false); }}>➕ Add to Playlist</button>
+          <button onClick={(e) => { e.stopPropagation(); onAddFavorite(track); setIsOpen(false); }}>❤ Add to Favorites</button>
+          <button onClick={(e) => { e.stopPropagation(); onAddDiary(track); setIsOpen(false); }}>📝 Add Diary Note</button>
+          <button onClick={(e) => { e.stopPropagation(); onAddToPlaylist(track); setIsOpen(false); }}>➕ Add to Playlist</button>
         </div>
       )}
     </div>
@@ -113,7 +113,7 @@ export default function Search() {
 
   const addDiary = async (track) => {
     try {
-      const mood = prompt('Enter mood (happy, sad, romantic, energetic, peaceful, nostalgic, party):');
+      const mood = prompt('Enter mood (happy, sad, romantic, energetic, peaceful, nostalgic, party, study, devotional, love):');
       if (!mood) return;
       const notes = prompt('Optional notes:');
       let trackId = track._id || track.id;
@@ -162,27 +162,31 @@ export default function Search() {
   };
 
   const togglePlay = async (track) => {
-    if (playingTrack === track.url) {
-      audioRef.current.pause();
+    const isPlayableAudio = track.url && !track.url.includes('open.spotify.com');
+    
+    if (playingTrack && playingTrack.url === track.url) {
+      if (audioRef.current && isPlayableAudio) {
+        audioRef.current.pause();
+      }
       setPlayingTrack(null);
     } else {
       if (audioRef.current) {
         audioRef.current.pause();
       }
-      // Only play tracks that have previews
-      if (track.hasPreview) {
-        console.log('Setting audio src to preview URL:', track.url);
-        audioRef.current.src = track.url;
+      
+      setPlayingTrack(track);
+      
+      if (isPlayableAudio && audioRef.current) {
+        const proxyUrl = `http://localhost:3001/api/tracks/proxy?url=${encodeURIComponent(track.url)}`;
+        audioRef.current.src = proxyUrl;
         try {
           await audioRef.current.play();
-          setPlayingTrack(track.url);
         } catch (err) {
           console.error('Playback failed:', err);
-          alert('Unable to play this track. Preview may not be available.');
+          alert('Unable to play this track.');
         }
-      } else {
-        // Don't play tracks without previews - just show message
-        alert('This track preview is not available for playback.');
+      } else if (!isPlayableAudio && !track.url) {
+        alert('This track is not available for playback.');
       }
     }
   };
@@ -190,8 +194,6 @@ export default function Search() {
   const filteredTracks = tracks
     .map(t => ({ ...t, moods: Array.isArray(t.moods) ? t.moods : (t.mood ? [t.mood] : []) }))
     .filter(track => {
-      // base: only show tracks with preview when no text query and no mood filter
-      if (!q && !moodFilterState && !track.hasPreview) return false;
       // text query filters title/artist/genre
       if (q) {
         const ql = q.toLowerCase();
@@ -210,9 +212,7 @@ export default function Search() {
         if (track.mood && (Array.isArray(track.mood) ? track.mood.map(m=>m.toLowerCase()).includes(mf) : String(track.mood).toLowerCase() === mf)) return true;
         return false;
       }
-      // if no filters, include track if has preview
-      if (!q && !moodFilterState) return track.hasPreview;
-      // otherwise include (fallback)
+      // if no filters, include all tracks
       return true;
     });
 
@@ -233,21 +233,26 @@ export default function Search() {
   };
 
   return (
-    <div>
-      <div className="search-box">
-        <h2>Discover Music</h2>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-          <button onClick={() => moodFilter('happy')}>Happy</button>
-          <button onClick={() => moodFilter('sad')}>Sad</button>
-          <button onClick={() => moodFilter('study')}>Study</button>
-          <button onClick={() => moodFilter('devotional')}>Devotional</button>
-          <button onClick={() => moodFilter('love')}>Love</button>
+    <div className="search-container">
+      <div className="search-inner">
+        <h2 style={{ marginBottom: '1.5rem', fontWeight: 700 }}>Discover Music</h2>
+        <div className="mood-container">
+          {['happy', 'sad', 'study', 'devotional', 'love'].map(mood => (
+            <button 
+              key={mood}
+              className={`mood-btn ${moodFilterState === mood ? 'active' : ''}`}
+              onClick={() => moodFilter(mood)}
+            >
+              {mood.charAt(0).toUpperCase() + mood.slice(1)}
+            </button>
+          ))}
         </div>
         <form onSubmit={search}>
           <input 
+            className="search-field"
             value={q} 
             onChange={e => setQ(e.target.value)}
-            placeholder="Search by title, artist, or genre"
+            placeholder="Search by title, artist, or genre..."
           />
         </form>
       </div>
@@ -261,38 +266,21 @@ export default function Search() {
                 alt={track.title}
                 className="track-image"
               />
-              {track.hasPreview && (
-                <button className="play-button" onClick={() => togglePlay(track)}>
-                  {playingTrack === track.url ? '⏸️' : '▶️'}
-                </button>
-              )}
+              <div className="play-overlay" onClick={() => togglePlay(track)}>
+                <div className="play-circle">
+                  {playingTrack && playingTrack.url === track.url ? '⏸️' : '▶️'}
+                </div>
+              </div>
             </div>
             <div className="track-info">
               <h3 className="track-title">{track.title}</h3>
               <p className="track-artist">{track.artist}</p>
-              <p className="track-genre">{track.genre} • {track.duration}</p>
-                {/* Mood tags */}
-                <div style={{ marginTop: 8 }}>
-                  {(track.moods || []).slice(0,5).map((m, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => moodFilter(m)}
-                      style={{
-                        marginRight: 6,
-                        marginBottom: 6,
-                        padding: '4px 8px',
-                        borderRadius: 12,
-                        border: '1px solid rgba(0,0,0,0.12)',
-                        background: (moodFilterState && moodFilterState.toLowerCase() === String(m).toLowerCase()) ? '#dfefff' : 'white',
-                        cursor: 'pointer',
-                        fontSize: '0.85rem'
-                      }}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-                <div className="track-actions">
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '8px' }}>
+                {(track.moods || []).slice(0,3).map((m, idx) => (
+                  <span key={idx} className="mood-tag-small">{m}</span>
+                ))}
+              </div>
+              <div className="track-actions" style={{ marginTop: '1.2rem' }}>
                 <ActionMenu
                   track={track}
                   onAddFavorite={addFavorite}
@@ -304,7 +292,62 @@ export default function Search() {
           </div>
         ))}
       </div>
-      <audio ref={audioRef} onEnded={() => setPlayingTrack(null)} />
+
+      {playingTrack && (
+        <div className="player-bar">
+          <div className="player-info">
+            <img src={playingTrack.coverImage} alt="" className="player-img" />
+            <div className="player-text">
+              <h4>{playingTrack.title}</h4>
+              <p>{playingTrack.artist}</p>
+            </div>
+          </div>
+
+          <div className="player-controls">
+            <div className="control-btns">
+              <button className="circle-btn" onClick={() => {
+                const currentIdx = filteredTracks.findIndex(t => t.url === playingTrack?.url);
+                if (currentIdx > 0) {
+                  setPlayingTrack(null);
+                  setTimeout(() => togglePlay(filteredTracks[currentIdx - 1]), 50);
+                }
+              }}>⏮</button>
+              
+              <div className="audio-wrapper">
+                {playingTrack.url && !playingTrack.url.includes('open.spotify.com') ? (
+                  <div className="audio-placeholder-for-ref">
+                    {/* Audio is handled via the global ref */}
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Playing...</span>
+                  </div>
+                ) : null}
+              </div>
+
+              <button className="circle-btn" onClick={() => {
+                const currentIdx = filteredTracks.findIndex(t => t.url === playingTrack?.url);
+                if (currentIdx !== -1 && currentIdx < filteredTracks.length - 1) {
+                  setPlayingTrack(null);
+                  setTimeout(() => togglePlay(filteredTracks[currentIdx + 1]), 50);
+                }
+              }}>⏭</button>
+            </div>
+          </div>
+
+          {playingTrack.url && playingTrack.url.includes('open.spotify.com') && (
+            <div style={{ position: 'absolute', bottom: '100%', right: '2rem', marginBottom: '1rem' }}>
+              <iframe 
+                src={`https://open.spotify.com/embed/track/${playingTrack.url.match(/track\/([a-zA-Z0-9]+)/)?.[1]}`} 
+                width="300" 
+                height="80" 
+                frameBorder="0" 
+                allowtransparency="true" 
+                allow="encrypted-media"
+                style={{ borderRadius: '12px', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}
+              ></iframe>
+            </div>
+          )}
+        </div>
+      )}
+      <audio ref={audioRef} style={{ display: 'none' }} onEnded={() => setPlayingTrack(null)} />
     </div>
   );
 }

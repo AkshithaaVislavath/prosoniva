@@ -12,7 +12,7 @@ exports.createPlaylist = async (req, res) => {
     if (moodTags && !Array.isArray(moodTags)) {
       return res.status(400).json({ message: 'Mood tags must be an array' });
     }
-    const validMoods = ['happy', 'sad', 'romantic', 'energetic', 'peaceful', 'nostalgic', 'party'];
+    const validMoods = ['happy', 'sad', 'romantic', 'energetic', 'peaceful', 'nostalgic', 'party', 'study', 'devotional', 'love'];
     if (moodTags && moodTags.some(tag => !validMoods.includes(tag))) {
       return res.status(400).json({ message: 'Invalid mood tag. Valid moods: ' + validMoods.join(', ') });
     }
